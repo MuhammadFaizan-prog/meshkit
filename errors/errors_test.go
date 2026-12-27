@@ -134,3 +134,31 @@ func TestIsRejectsTypedNilError(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, valid, got)
 }
+
+func TestLookupSeverity(t *testing.T) {
+	none := New("meshkit-1", None, []string{"routine"}, nil, nil, nil)
+
+	tests := []struct {
+		name   string
+		err    error
+		want   Severity
+		wantOK bool
+	}{
+		{"New None", none, None, true},
+		{"wrapped None", fmt.Errorf("ctx: %w", none), None, true},
+		{"NewV2 Alert", NewV2("meshkit-2", Alert, []string{"a"}, nil, nil, nil, nil), Alert, true},
+		{"NewV3 Critical", NewV3("meshkit-3", Critical, []string{"c"}, nil, nil), Critical, true},
+		{"unset severity", &Error{Code: "meshkit-4"}, Emergency, true},
+		{"plain error", stderrors.New("plain"), None, false},
+		{"nil", nil, None, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := LookupSeverity(tt.err)
+			assert.Equal(t, tt.wantOK, ok)
+			assert.Equal(t, tt.want, got)
+			// GetSeverity keeps its existing behaviour, None for a non-MeshKit error.
+			assert.Equal(t, tt.want, GetSeverity(tt.err))
+		})
+	}
+}

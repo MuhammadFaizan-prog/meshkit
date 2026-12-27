@@ -196,6 +196,24 @@ func GetCode(err error) string {
 	return strings.Join(NoneString[:], "")
 }
 
+// LookupSeverity returns the severity of the first MeshKit error (*Error or
+// *ErrorV2, including one created with NewV3) in err's chain. ok is false when
+// the chain carries no MeshKit error, which lets callers tell an error that was
+// deliberately graded None apart from a plain Go error, for which GetSeverity
+// also reports None.
+func LookupSeverity(err error) (severity Severity, ok bool) {
+	var errV2 *ErrorV2
+	if stderrors.As(err, &errV2) && errV2 != nil {
+		return errV2.Severity, true
+	}
+
+	var errV1 *Error
+	if stderrors.As(err, &errV1) && errV1 != nil {
+		return errV1.Severity, true
+	}
+	return None, false
+}
+
 func GetSeverity(err error) Severity {
 	var errV2 *ErrorV2
 	if stderrors.As(err, &errV2) && errV2 != nil {

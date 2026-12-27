@@ -16,7 +16,8 @@ The structured error pipeline spans several packages:
   (`NewV3` adds nested causes and remediations, see [errors.md](errors.md)).
 - Package-local `error.go` files define concrete errors for each package/component.
 - `logger/` enriches log output with MeshKit error metadata such as code, severity,
-  cause, and remediation.
+  cause, and remediation. `Logger.Error` logs an error graded `errors.None` at warn
+  level and everything else at error level (see [errors.md](errors.md)).
 - `cmd/errorutil` scans the repository, analyzes those definitions, updates placeholder
   codes using `helpers/component_info.json`, and writes export/analysis artifacts under
   `helpers/`. The `error-codes-updater` GitHub workflow runs it on CI and publishes the

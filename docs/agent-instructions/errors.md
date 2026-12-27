@@ -35,6 +35,28 @@ toolchain and only works if the conventions below are followed strictly.
   git repository). Codes must be unique within a component. There are no predefined
   code ranges, and codes carry no meaning (unlike HTTP status codes).
 
+### Severity and log level
+
+`logger.Logger.Error` picks its level from the error's severity
+(meshery/meshkit#1083):
+
+| Error passed to `Error` | Level | Output |
+|---|---|---|
+| MeshKit error graded `errors.None` (`New`, `NewV2` or `NewV3`, also when wrapped with `%w`) | `warning` | `Output` |
+| `Emergency`, `Alert`, `Critical` or `Fatal` | `error` | `ErrorOutput` |
+| MeshKit error with its severity left at the zero value (`Emergency`) | `error` | `ErrorOutput` |
+| Any error that is not a MeshKit error | `error` | `ErrorOutput` |
+
+- Grade an error `errors.None` only when it is routine and not a fault (for example
+  the NATS broker's "JetStream not enabled" error). Such an error no longer needs a
+  hand-written `Warn` call to stay out of error-level logs.
+- `Error` never logs above `ErrorLevel` and never exits; `Fatal` still does both.
+  `Warn` and `Fatal` keep their fixed levels.
+- `errors.GetSeverity` returns `None` for a non-MeshKit error, so it cannot tell a graded
+  `None` apart from a plain error. Use `errors.LookupSeverity`, which also reports
+  whether a MeshKit error was found.
+- Every entry still carries the severity in its `severity` field.
+
 ### Changing constructors
 
 `*errors.Error` and `*errors.ErrorV2` are different Go types, so changing an error's

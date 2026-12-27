@@ -142,12 +142,35 @@ func (l *Logger) Warnf(format string, args ...interface{}) {
 	l.defaultHandler.Log(logrus.WarnLevel, fmt.Sprintf(format, args...))
 }
 
+// Error logs err at the level its MeshKit severity calls for. A MeshKit error
+// graded errors.None is routine rather than a fault, so it is logged at
+// WarnLevel on the default output, the same as Warn. Every other error is
+// logged at ErrorLevel on the error output: Emergency, Alert, Critical and
+// Fatal severities, a MeshKit error whose severity was left at its zero value,
+// and any error that is not a MeshKit error. Error never logs above ErrorLevel
+// and never exits; use Fatal for that. The severity is recorded in the
+// "severity" field in every case.
 func (l *Logger) Error(err error) {
 	if err == nil {
 		return
 	}
 
+	if errorLevel(err) == logrus.WarnLevel {
+		l.defaultHandler.WithFields(errorFields(err)).Log(logrus.WarnLevel, err.Error())
+		return
+	}
 	l.errorHandler.WithFields(errorFields(err)).Log(logrus.ErrorLevel, err.Error())
+}
+
+// errorLevel is the level Error logs err at: WarnLevel for a MeshKit error
+// graded errors.None and ErrorLevel for everything else. errors.LookupSeverity
+// is used instead of errors.GetSeverity so that a plain error, which GetSeverity
+// also reports as None, keeps ErrorLevel.
+func errorLevel(err error) logrus.Level {
+	if severity, ok := errors.LookupSeverity(err); ok && severity == errors.None {
+		return logrus.WarnLevel
+	}
+	return logrus.ErrorLevel
 }
 
 func (l *Logger) Errorf(format string, args ...interface{}) {
