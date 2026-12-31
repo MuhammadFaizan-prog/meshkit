@@ -72,8 +72,17 @@ func detectKubeConfig(configfile []byte) (config *rest.Config, loader clientcmd.
 	if kubeconfig != "" {
 		// KUBECONFIG expresses an explicit target. Fail closed instead of falling
 		// back to the default file, which could target another cluster.
+		// A list of files is merged first, the way kubectl reads it.
+		var source interface{} = kubeconfig
+		if isKubeconfigList(kubeconfig) {
+			merged, mergeErr := mergeKubeconfigList(kubeconfig)
+			if mergeErr != nil {
+				return nil, nil, ErrLoadConfig(mergeErr)
+			}
+			source = merged
+		}
 		var cfgFile []byte
-		_, cfgFile, err = ProcessConfig(kubeconfig, "")
+		_, cfgFile, err = ProcessConfig(source, "")
 		if err != nil {
 			return nil, nil, err
 		}
