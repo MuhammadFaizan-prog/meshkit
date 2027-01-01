@@ -37,6 +37,10 @@ func UpdateSVGString(svgStr string, width, height int, skipHeader bool) (string,
 	// Create an encoder for the buffer.
 	e := newXMLTokenEncoder(&b)
 
+	// svgDepth counts the open <svg> elements. Only the outermost one is
+	// resized; a nested <svg> is its own viewport and keeps its own size.
+	svgDepth := 0
+
 	// Iterate through the tokens in the SVG string.
 	for {
 		// Read the next token.
@@ -54,9 +58,16 @@ func UpdateSVGString(svgStr string, width, height int, skipHeader bool) (string,
 			continue
 		}
 
-		// If the token is an element name, check if it is an "svg" element.
+		if ee, ok := t.(xml.EndElement); ok && ee.Name.Local == "svg" {
+			svgDepth--
+		}
+
+		// If the token is an element name, check if it is the outermost "svg" element.
 		if se, ok := t.(xml.StartElement); ok {
 			if se.Name.Local == "svg" {
+				svgDepth++
+			}
+			if se.Name.Local == "svg" && svgDepth == 1 {
 				// Set the width and height attributes to the desired values.
 				updatedH := false
 				updatedW := false

@@ -120,3 +120,36 @@ func TestUpdateSVGString_SkipHeaderKeepsByteOrderMark(t *testing.T) {
 		t.Errorf("byte order mark not kept: %q", result)
 	}
 }
+
+func TestUpdateSVGString_NestedSVGKeepsItsSize(t *testing.T) {
+	tests := []struct {
+		name      string
+		svg       string
+		wantInner string
+	}{
+		{
+			name:      "inner svg with width and height",
+			svg:       `<svg width="100" height="100"><svg x="5" y="5" width="10" height="10"><rect/></svg></svg>`,
+			wantInner: `<svg x="5" y="5" width="10" height="10">`,
+		},
+		{
+			name:      "inner svg without width and height",
+			svg:       `<svg width="100" height="100"><svg x="5" y="5"><rect/></svg></svg>`,
+			wantInner: `<svg x="5" y="5">`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := UpdateSVGString(tt.svg, 200, 300, true)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !strings.HasPrefix(result, `<svg width="200" height="300">`) {
+				t.Errorf("outer svg not resized: %s", result)
+			}
+			if !strings.Contains(result, tt.wantInner) {
+				t.Errorf("inner svg changed, want %s in: %s", tt.wantInner, result)
+			}
+		})
+	}
+}
