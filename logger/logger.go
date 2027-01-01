@@ -142,20 +142,20 @@ func (l *Logger) Warnf(format string, args ...interface{}) {
 	l.defaultHandler.Log(logrus.WarnLevel, fmt.Sprintf(format, args...))
 }
 
-// Error logs MeshKit errors graded None at WarnLevel and all other errors
-// at ErrorLevel. Both levels use the configured error output, so a
+// Error logs an error at WarnLevel when it contains at least one MeshKit
+// error and every MeshKit error in its tree is graded None, and at
+// ErrorLevel otherwise. Both levels use the configured error output, so a
 // None-graded error is filtered out when LogLevel is ErrorLevel.
 func (l *Logger) Error(err error) {
 	if err == nil {
 		return
 	}
 
-	severity, ok := errors.LookupSeverity(err)
 	level := logrus.ErrorLevel
-	if ok && severity == errors.None {
+	if errors.OnlyNoneSeverity(err) {
 		level = logrus.WarnLevel
 	}
-	l.errorHandler.WithFields(errorFields(err, severity)).Log(level, err.Error())
+	l.errorHandler.WithFields(errorFields(err, errors.GetSeverity(err))).Log(level, err.Error())
 }
 
 func (l *Logger) Errorf(format string, args ...interface{}) {

@@ -23,12 +23,44 @@ func TestLookupSeverity(t *testing.T) {
 		{"plain", stderrors.New("plain"), None, false},
 		{"nil", nil, None, false},
 		{"typed nil", (*ErrorV2)(nil), None, false},
+		{"typed nil V1", (*Error)(nil), None, false},
+		{"joined typed nil V2 and V2 None", stderrors.Join((*ErrorV2)(nil), &ErrorV2{Severity: None}), None, true},
+		{"joined typed nil V1 and V1 None", stderrors.Join((*Error)(nil), &Error{Severity: None}), None, true},
+		{"joined typed nil V2 and V1 Alert", stderrors.Join((*ErrorV2)(nil), &Error{Severity: Alert}), Alert, true},
+		{"joined typed nil V2 and V1 Alert and V2 None", stderrors.Join((*ErrorV2)(nil), &Error{Severity: Alert}, &ErrorV2{Severity: None}), None, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			severity, ok := LookupSeverity(tt.err)
 			assert.Equal(t, tt.ok, ok)
 			assert.Equal(t, tt.want, severity)
 			assert.Equal(t, tt.want, GetSeverity(tt.err))
+		})
+	}
+}
+
+func TestOnlyNoneSeverity(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"graded None", &Error{Severity: None}, true},
+		{"wrapped V2 None", fmt.Errorf("wrapped: %w", &ErrorV2{Severity: None}), true},
+		{"graded Alert", &ErrorV2{Severity: Alert}, false},
+		{"zero value", &Error{}, false},
+		{"joined V1 None and V2 None", stderrors.Join(&Error{Severity: None}, &ErrorV2{Severity: None}), true},
+		{"joined V1 Alert and V2 None", stderrors.Join(&Error{Severity: Alert}, &ErrorV2{Severity: None}), false},
+		{"joined V2 None and V1 Alert", stderrors.Join(&ErrorV2{Severity: None}, &Error{Severity: Alert}), false},
+		{"joined V2 None and plain", stderrors.Join(&ErrorV2{Severity: None}, stderrors.New("plain")), true},
+		{"joined typed nil V2 and V2 None", stderrors.Join((*ErrorV2)(nil), &ErrorV2{Severity: None}), true},
+		{"plain", stderrors.New("plain"), false},
+		{"nil", nil, false},
+		{"typed nil", (*ErrorV2)(nil), false},
+		{"As V1 Alert and V2 None", wrappedErrorV2{v1: &Error{Severity: Alert}, v2: &ErrorV2{Severity: None}}, false},
+		{"As V1 None and V2 None", wrappedErrorV2{v1: &Error{Severity: None}, v2: &ErrorV2{Severity: None}}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, OnlyNoneSeverity(tt.err))
 		})
 	}
 }

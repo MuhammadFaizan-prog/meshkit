@@ -181,6 +181,12 @@ func TestLogger_ErrorSeverity(t *testing.T) {
 		{"unset severity", &meshkitError.Error{}, logrus.ErrorLevel, meshkitError.Emergency},
 		{"plain error", errors.New("plain"), logrus.ErrorLevel, meshkitError.None},
 		{"loud severity", &meshkitError.Error{Severity: meshkitError.Fatal}, logrus.ErrorLevel, meshkitError.Fatal},
+		{"joined V1 Alert and V2 None", errors.Join(&meshkitError.Error{Severity: meshkitError.Alert}, &meshkitError.ErrorV2{Severity: meshkitError.None}), logrus.ErrorLevel, meshkitError.None},
+		{"joined V2 None and V1 Alert", errors.Join(&meshkitError.ErrorV2{Severity: meshkitError.None}, &meshkitError.Error{Severity: meshkitError.Alert}), logrus.ErrorLevel, meshkitError.None},
+		{"joined V1 None and V2 None", errors.Join(&meshkitError.Error{Severity: meshkitError.None}, &meshkitError.ErrorV2{Severity: meshkitError.None}), logrus.WarnLevel, meshkitError.None},
+		{"joined V2 None and plain", errors.Join(&meshkitError.ErrorV2{Severity: meshkitError.None}, errors.New("plain")), logrus.WarnLevel, meshkitError.None},
+		{"joined typed nil V2 and V2 None", errors.Join((*meshkitError.ErrorV2)(nil), &meshkitError.ErrorV2{Severity: meshkitError.None}), logrus.WarnLevel, meshkitError.None},
+		{"joined typed nil V1 and V1 None", errors.Join((*meshkitError.Error)(nil), &meshkitError.Error{Severity: meshkitError.None}), logrus.WarnLevel, meshkitError.None},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var output, errorOutput bytes.Buffer
@@ -208,6 +214,33 @@ func TestLogger_ErrorSeverity(t *testing.T) {
 			assert.Equal(t, tt.severity, entry.Severity)
 		})
 	}
+}
+
+func TestLogger_ErrorJoinedAlertAtErrorLevel(t *testing.T) {
+	var output, errorOutput bytes.Buffer
+	log, err := New("testapp", Options{
+		Format:      JsonLogFormat,
+		LogLevel:    int(logrus.ErrorLevel),
+		Output:      &output,
+		ErrorOutput: &errorOutput,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	log.Error(errors.Join(
+		&meshkitError.Error{Severity: meshkitError.Alert},
+		&meshkitError.ErrorV2{Severity: meshkitError.None},
+	))
+
+	assert.Empty(t, output.String())
+	var entry struct {
+		Level string `json:"level"`
+	}
+	if err := json.Unmarshal(errorOutput.Bytes(), &entry); err != nil {
+		t.Fatalf("expected an error record, got %q: %v", errorOutput.String(), err)
+	}
+	assert.Equal(t, logrus.ErrorLevel.String(), entry.Level)
 }
 
 func TestLogger_Error_MeshkitError(t *testing.T) {

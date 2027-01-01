@@ -21,7 +21,11 @@ The structured error pipeline spans several packages:
   other grades stay at `ErrorLevel`. `errors.LookupSeverity` distinguishes a
   MeshKit `None` from the fallback that `errors.GetSeverity` returns for plain errors.
   For joined errors, `LookupSeverity` returns the `ErrorV2` grade whenever one is
-  present, regardless of join order. Because a `None`-graded error logs at
+  present, regardless of join order, and skips typed-nil MeshKit errors. The
+  `severity` field follows that rule, but the level does not: `Logger.Error`
+  uses `WarnLevel` only when `errors.OnlyNoneSeverity` reports that every MeshKit
+  error in the tree is graded `None`, so an `Alert` joined with a `None`-graded
+  `ErrorV2` still logs at `ErrorLevel`. Because a `None`-graded error logs at
   `WarnLevel`, consumers whose `LogLevel` is `ErrorLevel` filter it out entirely.
   That is intended: `None` marks a routine condition, not an error to surface in
   error-only log streams.

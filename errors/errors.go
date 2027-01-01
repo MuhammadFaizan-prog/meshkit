@@ -204,18 +204,94 @@ func GetSeverity(err error) Severity {
 
 // LookupSeverity returns the severity and whether err contains a MeshKit error.
 // It returns (None, true) for a MeshKit error graded None and (None, false)
-// when no MeshKit error is present.
+// when no MeshKit error is present. An ErrorV2 anywhere in the tree takes
+// precedence over an Error. Typed-nil MeshKit errors are skipped.
 func LookupSeverity(err error) (Severity, bool) {
+	var errV1 *Error
 	var errV2 *ErrorV2
-	if stderrors.As(err, &errV2) && errV2 != nil {
+	walkMeshKitErrors(err, func(e error) bool {
+		switch e := e.(type) {
+		case *ErrorV2:
+			errV2 = e
+			return false
+		case *Error:
+			if errV1 == nil {
+				errV1 = e
+			}
+		}
+		return true
+	})
+	if errV2 != nil {
 		return errV2.Severity, true
 	}
-
-	var errV1 *Error
-	if stderrors.As(err, &errV1) && errV1 != nil {
+	if errV1 != nil {
 		return errV1.Severity, true
 	}
 	return None, false
+}
+
+// OnlyNoneSeverity reports whether err contains at least one MeshKit error
+// and every MeshKit error in its tree is graded None. Typed-nil MeshKit
+// errors are skipped.
+func OnlyNoneSeverity(err error) bool {
+	found := false
+	onlyNone := walkMeshKitErrors(err, func(e error) bool {
+		found = true
+		switch e := e.(type) {
+		case *ErrorV2:
+			return e.Severity == None
+		case *Error:
+			return e.Severity == None
+		}
+		return true
+	})
+	return found && onlyNone
+}
+
+// walkMeshKitErrors calls visit for each non-nil *ErrorV2 and *Error in the
+// tree of err, depth first in the order errors.As uses, including those an
+// error exposes through an As method. It stops and returns false as soon as
+// visit returns false.
+func walkMeshKitErrors(err error, visit func(error) bool) bool {
+	switch e := err.(type) {
+	case nil:
+		return true
+	case *ErrorV2:
+		if e == nil {
+			return true
+		}
+		if !visit(e) {
+			return false
+		}
+	case *Error:
+		if e == nil {
+			return true
+		}
+		if !visit(e) {
+			return false
+		}
+	case interface{ As(any) bool }:
+		var errV2 *ErrorV2
+		if e.As(&errV2) && errV2 != nil && !visit(errV2) {
+			return false
+		}
+		var errV1 *Error
+		if e.As(&errV1) && errV1 != nil && !visit(errV1) {
+			return false
+		}
+	}
+
+	switch u := err.(type) {
+	case interface{ Unwrap() error }:
+		return walkMeshKitErrors(u.Unwrap(), visit)
+	case interface{ Unwrap() []error }:
+		for _, e := range u.Unwrap() {
+			if !walkMeshKitErrors(e, visit) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func GetSDescription(err error) string {
